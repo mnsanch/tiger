@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MarketPulse</title>
+  <style>
+    :root {
+      --bg: #f3efe6;
+      --ink: #1f1a14;
+      --muted: #6f675e;
+      --line: #e3dcd0;
+      --card: #fffdf8;
+      --up: #0b7a45;
+      --up-bg: #e7f6ee;
+      --down: #b42318;
+      --down-bg: #fdeceb;
+      --notable: #8a5a12;
+      --notable-bg: #fbf1dc;
+      --shadow: 0 16px 40px rgba(60, 42, 20, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", "Liberation Sans", system-ui, sans-serif;
+    }
+
+    main {
+      width: min(980px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 32px 0 48px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-family: Georgia, "Liberation Serif", serif;
+      font-size: 40px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+    }
+
+    header p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 17px;
+    }
+
+    .panel {
+      margin-top: 22px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px;
+      flex-wrap: wrap;
+    }
+
+    .choices { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    button.choice {
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 10px 16px;
+      font: inherit;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    button.choice[aria-pressed="true"] {
+      background: var(--ink);
+      color: #f6f1e8;
+      border-color: var(--ink);
+    }
+
+    .hero { padding: 22px 22px 8px; }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: baseline;
+    }
+
+    .eyebrow {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .as-of { color: var(--muted); font-size: 14px; }
+
+    .price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .price {
+      margin: 0;
+      font-family: Georgia, "Liberation Serif", serif;
+      font-size: clamp(48px, 8vw, 76px);
+      letter-spacing: -0.04em;
+      line-height: 0.95;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .change {
+      font-size: 22px;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .change.up { color: var(--up); }
+    .change.down { color: var(--down); }
+    .change.flat { color: var(--muted); }
+
+    .verdict {
+      margin: 18px 22px 0;
+      padding: 16px 18px;
+      border-radius: 14px;
+      font-size: 18px;
+      line-height: 1.45;
+    }
+
+    .verdict.normal, .verdict.unknown { background: #f6f3ec; }
+    .verdict.notable { background: var(--notable-bg); color: var(--notable); }
+    .verdict.unusual.up { background: var(--up-bg); color: var(--up); }
+    .verdict.unusual.down { background: var(--down-bg); color: var(--down); }
+    .verdict.unusual.flat { background: #f6f3ec; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 18px 22px 6px;
+    }
+
+    .stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .stat strong {
+      display: block;
+      margin-top: 3px;
+      font-size: 20px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 650;
+    }
+
+    .chart-wrap { padding: 8px 10px 0; }
+    svg.chart { width: 100%; height: auto; display: block; }
+    .chart-note {
+      margin: 0;
+      padding: 0 22px 18px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .tooltip {
+      position: fixed;
+      z-index: 5;
+      pointer-events: none;
+      background: var(--ink);
+      color: #f6f1e8;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 13px;
+      line-height: 1.35;
+      opacity: 0;
+      transform: translate(-50%, -120%);
+    }
+
+    .alerts { padding: 6px 22px 20px; }
+    .alerts h2 {
+      margin: 8px 0 10px;
+      font-size: 16px;
+      font-weight: 650;
+    }
+    .alerts ul { list-style: none; margin: 0; padding: 0; }
+    .alerts li {
+      display: grid;
+      grid-template-columns: 92px 1fr;
+      gap: 12px;
+      padding: 10px 0;
+      border-top: 1px solid var(--line);
+      font-size: 15px;
+    }
+    .when { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .empty { color: var(--muted); margin: 0; }
+
+    footer {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .error {
+      margin-top: 18px;
+      padding: 14px 16px;
+      background: var(--down-bg);
+      color: var(--down);
+      border-radius: 12px;
+    }
+
+    @media (max-width: 720px) {
+      .stats { grid-template-columns: repeat(2, 1fr); row-gap: 14px; }
+      .alerts li { grid-template-columns: 1fr; gap: 2px; }
+      header h1 { font-size: 34px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>MarketPulse</h1>
+      <p>Elige un activo y un plazo. El resto sale solo.</p>
+    </header>
+
+    <section class="panel controls">
+      <div class="choices" id="assets" role="group" aria-label="Activo"></div>
+      <div class="choices" id="windows" role="group" aria-label="Plazo"></div>
+    </section>
+
+    <p class="error" id="error" hidden></p>
+
+    <section class="panel" id="board" hidden>
+      <div class="hero">
+        <div class="hero-top">
+          <p class="eyebrow" id="eyebrow"></p>
+          <span class="as-of" id="as-of"></span>
+        </div>
+        <div class="price-row">
+          <p class="price" id="price"></p>
+          <span class="change" id="change"></span>
+        </div>
+      </div>
+      <div class="verdict" id="verdict"></div>
+      <div class="stats">
+        <div class="stat"><span>Máximo</span><strong id="high"></strong></div>
+        <div class="stat"><span>Mínimo</span><strong id="low"></strong></div>
+        <div class="stat"><span>Volumen</span><strong id="volume"></strong></div>
+        <div class="stat"><span>Velas de 1 min</span><strong id="readings"></strong></div>
+      </div>
+      <div class="chart-wrap">
+        <svg class="chart" id="chart" viewBox="0 0 800 300" role="img" aria-label="Gráfico del precio"></svg>
+      </div>
+      <p class="chart-note">La línea es el precio de cierre. La línea discontinua es el precio al empezar el plazo.</p>
+      <div class="alerts">
+        <h2>Alertas</h2>
+        <ul id="alerts"></ul>
+        <p class="empty" id="no-alerts" hidden>Ningún movimiento raro en este activo.</p>
+      </div>
+    </section>
+
+    <footer id="footer"></footer>
+  </main>
+  <div class="tooltip" id="tooltip"></div>
+
+  <script>
+    const ASSETS = [
+      { symbol: "BTC", name: "Bitcoin" },
+      { symbol: "ETH", name: "Ethereum" },
+      { symbol: "SOL", name: "Solana" }
+    ];
+    const WINDOWS = [
+      { id: "1h", label: "1 hora" },
+      { id: "24h", label: "24 horas" },
+      { id: "7d", label: "7 días" }
+    ];
+
+    const state = { symbol: "BTC", window: "1h" };
+    const money = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0 });
+    const moneySmall = new Intl.NumberFormat("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function formatPrice(value) {
+      const formatted = value >= 100 ? money.format(value) : moneySmall.format(value);
+      return formatted + " $";
+    }
+
+    function formatVolume(value) {
+      if (value >= 1e6) return (value / 1e6).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " M";
+      if (value >= 1e3) return Math.round(value / 1e3).toLocaleString("es-ES") + " mil";
+      return Math.round(value).toLocaleString("es-ES");
+    }
+
+    function formatWhen(iso) {
+      const then = new Date(iso).getTime();
+      const minutes = Math.max(0, Math.round((Date.now() - then) / 60000));
+      if (minutes < 1) return "ahora";
+      if (minutes < 60) return "hace " + minutes + " min";
+      const hours = Math.round(minutes / 60);
+      if (hours < 36) return "hace " + hours + " h";
+      const days = Math.round(hours / 24);
+      return "hace " + days + " días";
+    }
+
+    function formatClock(iso) {
+      return new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function formatDay(iso) {
+      return new Date(iso).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function renderChoices() {
+      document.getElementById("assets").replaceChildren(...ASSETS.map((asset) => {
+        const button = document.createElement("button");
+        button.className = "choice";
+        button.type = "button";
+        button.textContent = asset.name;
+        button.setAttribute("aria-pressed", String(asset.symbol === state.symbol));
+        button.addEventListener("click", () => {
+          state.symbol = asset.symbol;
+          renderChoices();
+          load();
+        });
+        return button;
+      }));
+
+      document.getElementById("windows").replaceChildren(...WINDOWS.map((item) => {
+        const button = document.createElement("button");
+        button.className = "choice";
+        button.type = "button";
+        button.textContent = item.label;
+        button.setAttribute("aria-pressed", String(item.id === state.window));
+        button.addEventListener("click", () => {
+          state.window = item.id;
+          renderChoices();
+          load();
+        });
+        return button;
+      }));
+    }
+
+    function drawChart(candles, startPrice, rising) {
+      const svg = document.getElementById("chart");
+      svg.replaceChildren();
+      if (!candles.length) return;
+
+      const width = 800;
+      const height = 300;
+      const pad = { l: 18, r: 18, t: 16, b: 78 };
+      const plotW = width - pad.l - pad.r;
+      const plotH = 190;
+      const closes = candles.map((candle) => candle.close);
+      const volumes = candles.map((candle) => candle.volume);
+      let min = Math.min(...closes, startPrice);
+      let max = Math.max(...closes, startPrice);
+      const spread = max - min || Math.abs(max) * 0.01 || 1;
+      min -= spread * 0.12;
+      max += spread * 0.12;
+      const maxVol = Math.max(...volumes, 1);
+
+      const x = (index) => pad.l + (candles.length === 1 ? plotW / 2 : (index / (candles.length - 1)) * plotW);
+      const y = (value) => pad.t + ((max - value) / (max - min)) * plotH;
+      const color = rising ? "#0b7a45" : "#b42318";
+
+      function el(name, attrs) {
+        const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+        for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+        return node;
+      }
+
+      for (let step = 0; step <= 3; step += 1) {
+        const value = min + ((max - min) * step) / 3;
+        const yy = y(value);
+        svg.appendChild(el("line", { x1: pad.l, x2: width - pad.r, y1: yy, y2: yy, stroke: "#eee7dc", "stroke-width": 1 }));
+      }
+
+      const startY = y(startPrice);
+      svg.appendChild(el("line", {
+        x1: pad.l, x2: width - pad.r, y1: startY, y2: startY,
+        stroke: "#8a8175", "stroke-width": 1.5, "stroke-dasharray": "5 5"
+      }));
+
+      const line = candles.map((candle, index) => `${x(index)},${y(candle.close)}`).join(" ");
+      const area = `M ${x(0)} ${y(candles[0].close)} ` + candles.map((candle, index) => `L ${x(index)} ${y(candle.close)}`).join(" ")
+        + ` L ${x(candles.length - 1)} ${pad.t + plotH} L ${x(0)} ${pad.t + plotH} Z`;
+      svg.appendChild(el("path", { d: area, fill: color, opacity: 0.12 }));
+      svg.appendChild(el("polyline", { points: line, fill: "none", stroke: color, "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+
+      const last = candles.length - 1;
+      svg.appendChild(el("circle", { cx: x(last), cy: y(candles[last].close), r: 4.5, fill: color }));
+
+      const barTop = pad.t + plotH + 16;
+      const barH = 46;
+      const barW = Math.max(2, plotW / candles.length - 2);
+      candles.forEach((candle, index) => {
+        const h = Math.max(1, (candle.volume / maxVol) * barH);
+        svg.appendChild(el("rect", {
+          x: x(index) - barW / 2,
+          y: barTop + barH - h,
+          width: barW,
+          height: h,
+          rx: 1.5,
+          fill: "#d9cfc0"
+        }));
+      });
+
+      svg.appendChild(el("text", { x: pad.l, y: height - 8, fill: "#6f675e", "font-size": 12 })).textContent = formatDay(candles[0].time);
+      const endLabel = el("text", { x: width - pad.r, y: height - 8, fill: "#6f675e", "font-size": 12, "text-anchor": "end" });
+      endLabel.textContent = formatDay(candles[last].time);
+      svg.appendChild(endLabel);
+
+      svg.onmousemove = (event) => {
+        const rect = svg.getBoundingClientRect();
+        const ratio = (event.clientX - rect.left) / rect.width;
+        const index = Math.max(0, Math.min(candles.length - 1, Math.round(ratio * (candles.length - 1))));
+        const candle = candles[index];
+        const tip = document.getElementById("tooltip");
+        tip.style.opacity = 1;
+        tip.style.left = event.clientX + "px";
+        tip.style.top = event.clientY + "px";
+        tip.textContent = formatDay(candle.time) + "  ·  " + formatPrice(candle.close);
+      };
+      svg.onmouseleave = () => {
+        document.getElementById("tooltip").style.opacity = 0;
+      };
+    }
+
+    function render(data) {
+      document.getElementById("board").hidden = false;
+      document.getElementById("error").hidden = true;
+      document.getElementById("eyebrow").textContent = data.name + " · " + data.window_label;
+      document.getElementById("as-of").textContent = "Actualizado " + formatClock(data.as_of);
+      document.getElementById("price").textContent = formatPrice(data.price);
+
+      const change = document.getElementById("change");
+      const direction = data.verdict.direction;
+      const sign = data.change_pct > 0 ? "+" : "";
+      change.textContent = sign + data.change_pct.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %";
+      change.className = "change " + direction;
+
+      const verdict = document.getElementById("verdict");
+      verdict.textContent = data.verdict.text;
+      verdict.className = "verdict " + data.verdict.level + " " + direction;
+      
+      // Mostrar análisis comparativo si está disponible
+      if (data.comparative_analysis) {
+        const comparative = document.createElement("div");
+        comparative.style.marginTop = "12px";
+        comparative.style.padding = "8px 12px";
+        comparative.style.background = "#fffdf8";
+        comparative.style.border = "1px solid #e3dcd0";
+        comparative.style.borderRadius = "10px";
+        comparative.style.fontSize = "14px";
+        comparative.style.lineHeight = "1.4";
+        comparative.textContent = data.comparative_analysis;
+        verdict.parentNode.insertBefore(comparative, verdict.nextSibling);
+      }
+
+      document.getElementById("high").textContent = formatPrice(data.high);
+      document.getElementById("low").textContent = formatPrice(data.low);
+      document.getElementById("volume").textContent = formatVolume(data.volume);
+      document.getElementById("readings").textContent = data.readings.toLocaleString("es-ES");
+
+      drawChart(data.candles, data.start_price, direction !== "down");
+
+      const list = document.getElementById("alerts");
+      list.replaceChildren(...data.alerts.map((alert) => {
+        const item = document.createElement("li");
+        const when = document.createElement("span");
+        when.className = "when";
+        when.textContent = formatWhen(alert.created_at);
+        const text = document.createElement("span");
+        text.textContent = alert.description;
+        item.append(when, text);
+        return item;
+      }));
+      document.getElementById("no-alerts").hidden = data.alerts.length > 0;
+
+      const storage = data.storage;
+      let note = "Cada vela de 1 minuto ya está calculada en Tiger Data, así que esta pantalla no recorre los ticks.";
+      if (storage && storage.compressed_chunks > 0 && storage.saved_pct != null) {
+        const saved = storage.saved_pct.toLocaleString("es-ES", { maximumFractionDigits: 0 });
+        note += " Los tramos antiguos ocupan un " + saved + "% menos gracias a la compresión.";
+      }
+      // Mostrar highlight de Tiger Data
+      if (data.tiger_highlight) {
+        note += " " + data.tiger_highlight;
+      }
+      document.getElementById("footer").textContent = note;
+    }
+
+    async function load() {
+      try {
+        const response = await fetch(`/api/pulse?symbol=${state.symbol}&window=${state.window}`);
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.detail || "No se ha podido cargar el mercado");
+        render(body);
+      } catch (error) {
+        const box = document.getElementById("error");
+        box.hidden = false;
+        box.textContent = error.message;
+      }
+    }
+
+    renderChoices();
+    load();
+    setInterval(load, 30000);
+  </script>
+</body>
+</html>

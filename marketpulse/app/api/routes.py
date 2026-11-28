@@ -1,8 +1,46 @@
 
+import asyncpg
 from fastapi import APIRouter, HTTPException, Query
+
 from app.db.database import get_pool
+from app.services.pulse import build_pulse
 
 router = APIRouter(prefix="/api", tags=["MarketPulse"])
+
+
+@router.get("/pulse")
+async def get_pulse(
+    symbol: str = Query(default="BTC"),
+    window: str = Query(default="1h"),
+):
+    try:
+        pulse_data = await build_pulse(symbol, window)
+        # Añadir información de Tiger Data destacada
+        if "storage" in pulse_data and pulse_data["storage"]:
+            storage = pulse_data["storage"]
+            if storage.get("saved_pct") is not None:
+                pulse_data["tiger_highlight"] = (
+                    f"🐾 Tiger Data: {storage['saved_pct']:.0f}% de compresión en datos antiguos "
+                    f"({storage['compressed_chunks']} chunks columnstore)"
+                )
+            else:
+                pulse_data["tiger_highlight"] = (
+                    "🐾 Tiger Data: Almacenamiento columnar listo para cuando los datos envejecen"
+                )
+        else:
+            pulse_data["tiger_highlight"] = (
+                "🐾 Tiger Data: Conectado - lista para ingestión y compresión en caliente"
+            )
+        return pulse_data
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except asyncpg.UndefinedTableError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Falta preparar la base. Ejecuta python scripts/generate_data.py",
+        ) from error
 
 
 @router.get("/assets")
@@ -87,14 +125,14 @@ async def get_stats(symbol: str):
         """
         SELECT
             symbol,
-            COUNT(*) AS total_records,
-            MIN(price) AS minimum_price,
-            MAX(price) AS maximum_price,
-            AVG(price) AS average_price,
-            AVG(volume) AS average_volume
-        FROM market_prices
+            count(*) AS total_records,
+            min(low) AS minimum_price,
+            max(high) AS maximum_price,
+            avg(close) AS average_price,
+            avg(volume) AS average_volume
+        FROM market_candles_1m
         WHERE symbol = $1
-          AND time > NOW() - INTERVAL '24 hours'
+          AND bucket > NOW() - INTERVAL '24 hours'
         GROUP BY symbol
         """,
         symbol
