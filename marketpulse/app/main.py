@@ -1,15 +1,19 @@
 
 import asyncio
 import logging
-
 from contextlib import asynccontextmanager
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 
 from app.db.database import connect_db, close_db
 from app.api.routes import router
 from app.services.market_data import market_data_loop
 
 logging.basicConfig(level=logging.INFO)
+
+PAGE = Path(__file__).parent / "static" / "index.html"
 
 
 @asynccontextmanager
@@ -36,7 +40,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="MarketPulse",
-    description="Real-Time Financial Intelligence Platform",
+    description="Qué está haciendo el mercado, en una pantalla",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -46,16 +50,21 @@ app.include_router(router)
 
 @app.get("/")
 async def home():
-    return {
-        "project": "MarketPulse",
-        "status": "online",
-        "database": "Tiger Cloud",
-        "assets": ["BTC", "ETH", "SOL"]
-    }
+    return FileResponse(PAGE, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/health")
 async def health():
     return {
         "status": "healthy"
+    }
+
+
+@app.get("/api/status")
+async def status():
+    return {
+        "project": "MarketPulse",
+        "status": "online",
+        "database": "Tiger Cloud",
+        "assets": ["BTC", "ETH", "SOL"]
     }

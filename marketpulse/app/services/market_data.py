@@ -46,7 +46,7 @@ async def save_market_prices(data):
             continue
 
         price = float(coin["usd"])
-        volume = float(coin.get("usd_24h_vol") or 0)
+        volume_24h = float(coin.get("usd_24h_vol") or 0)
 
         if price <= 0:
             continue
@@ -66,12 +66,12 @@ async def save_market_prices(data):
             await conn.execute(
                 """
                 INSERT INTO market_prices
-                    (time, symbol, price, volume)
+                    (time, symbol, price, volume_24h)
                 VALUES (NOW(), $1, $2, $3)
                 """,
                 symbol,
                 price,
-                volume
+                volume_24h
             )
 
             saved += 1
@@ -80,7 +80,8 @@ async def save_market_prices(data):
                 old_price = float(previous["price"])
                 change = ((price - old_price) / old_price) * 100
 
-                if abs(change) >= 2:
+                # Un salto enorme es un hueco de datos, no un movimiento de mercado.
+                if 2 <= abs(change) < 15:
                     severity = (
                         "high" if abs(change) >= 5 else "medium"
                     )
